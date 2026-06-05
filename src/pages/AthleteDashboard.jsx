@@ -6,6 +6,17 @@ import Navbar from '../components/shared/Navbar'
 import MealCard from '../components/athlete/MealCard'
 import { useMeals } from '../hooks/useMeals'
 import { useAuth } from '../hooks/useAuth'
+import { MEAL_TYPE_KEYS, MEAL_TYPES } from '../lib/mealTypes'
+
+function extractTotalCalories(mealsByType) {
+  return Object.values(mealsByType).reduce((total, meal) => {
+    if (!meal?.description) return total
+
+    const matches = [...meal.description.matchAll(/(\d+)\s*kcal/gi)]
+    const mealCalories = matches.reduce((sum, match) => sum + Number(match[1]), 0)
+    return total + mealCalories
+  }, 0)
+}
 
 export default function AthleteDashboard() {
   const { profile } = useAuth()
@@ -15,6 +26,8 @@ export default function AthleteDashboard() {
   const { mealsByType, loading, addMeal, updateMeal, deleteMeal } = useMeals(dateStr)
 
   const completedCount = Object.values(mealsByType).filter(Boolean).length
+  const totalMealCount = MEAL_TYPES.length
+  const totalCalories = extractTotalCalories(mealsByType)
 
   function prevDay() { setSelectedDate(d => subDays(d, 1)) }
   function nextDay() { setSelectedDate(d => addDays(d, 1)) }
@@ -109,7 +122,7 @@ export default function AthleteDashboard() {
               Günlük İlerleme
             </span>
             <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--green-600)' }}>
-              {completedCount} / 3 öğün
+              {completedCount} / {totalMealCount} öğün
             </span>
           </div>
           <div style={{
@@ -120,15 +133,34 @@ export default function AthleteDashboard() {
           }}>
             <div style={{
               height: '100%',
-              width: `${(completedCount / 3) * 100}%`,
-              background: completedCount === 3
+              width: `${(completedCount / totalMealCount) * 100}%`,
+              background: completedCount === totalMealCount
                 ? 'var(--green-500)'
                 : 'var(--amber-400)',
               borderRadius: 99,
               transition: 'width 0.5s ease',
             }} />
           </div>
-          {completedCount === 3 && (
+          <div style={{
+            marginTop: 12,
+            padding: '12px 14px',
+            borderRadius: 12,
+            background: 'var(--green-50)',
+            border: '1px solid var(--green-100)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 12,
+          }}>
+            <span style={{ fontSize: 13, color: 'var(--gray-600)', fontWeight: 700 }}>
+              Toplam Alınan Enerji
+            </span>
+            <span style={{ fontSize: 18, color: 'var(--green-700)', fontWeight: 900 }}>
+              {totalCalories} kcal
+            </span>
+          </div>
+
+          {completedCount === totalMealCount && (
             <div style={{
               marginTop: 8,
               fontSize: 12,
@@ -150,7 +182,7 @@ export default function AthleteDashboard() {
           </div>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-            {['breakfast', 'lunch', 'dinner'].map(type => (
+            {MEAL_TYPE_KEYS.map(type => (
               <MealCard
                 key={type}
                 type={type}

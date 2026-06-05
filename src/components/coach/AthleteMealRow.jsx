@@ -2,14 +2,9 @@ import { useState } from 'react'
 import { ChevronDown, ChevronUp, Camera } from 'lucide-react'
 import { useAthleteMeals } from '../../hooks/useMeals'
 import { supabase } from '../../lib/supabase'
+import { MEAL_CONFIG, MEAL_TYPES } from '../../lib/mealTypes'
 import { format } from 'date-fns'
 import { tr } from 'date-fns/locale'
-
-const MEAL_CONFIG = {
-  breakfast: { label: 'Sabah', emoji: '🌅', badge: 'badge-amber' },
-  lunch:     { label: 'Öğle',  emoji: '☀️', badge: 'badge-green' },
-  dinner:    { label: 'Akşam', emoji: '🌙', badge: 'badge-blue' },
-}
 
 function getMealPhotoUrl(photo) {
   if (!photo?.storage_path) return photo?.public_url ?? ''
@@ -26,8 +21,6 @@ export default function AthleteMealRow({ athlete, selectedDate }) {
   const [expanded, setExpanded] = useState(false)
 
   const completedCount = meals.length
-  const allDone = completedCount === 3
-
   return (
     <div className="card" style={{ overflow: 'hidden' }}>
       {/* Header row */}
@@ -71,7 +64,7 @@ export default function AthleteMealRow({ athlete, selectedDate }) {
             <div style={{ fontSize: 12, color: 'var(--gray-500)', marginTop: 1 }}>
               {completedCount === 0
                 ? 'Henüz öğün girilmedi'
-                : `${completedCount}/3 öğün girildi`
+                : `${completedCount}/${MEAL_TYPES.length} öğün girildi`
               }
             </div>
           )}
@@ -80,12 +73,12 @@ export default function AthleteMealRow({ athlete, selectedDate }) {
         {/* Progress pills */}
         {!loading && (
           <div style={{ display: 'flex', gap: 4, flexShrink: 0 }}>
-            {['breakfast', 'lunch', 'dinner'].map(type => {
-              const has = meals.some(m => m.meal_type === type)
-              const cfg = MEAL_CONFIG[type]
+            {MEAL_TYPES.map(mealType => {
+              const has = meals.some(m => m.meal_type === mealType.key)
+              const cfg = MEAL_CONFIG[mealType.key]
               return (
                 <div
-                  key={type}
+                  key={mealType.key}
                   title={cfg.label}
                   style={{
                     width: 24,

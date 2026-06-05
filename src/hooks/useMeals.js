@@ -1,6 +1,7 @@
 import { useEffect, useState, useCallback } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from './useAuth'
+import { MEAL_TYPE_KEYS } from '../lib/mealTypes'
 
 export function useMeals(targetDate) {
   const { user } = useAuth()
@@ -106,11 +107,10 @@ export function useMeals(targetDate) {
     return { error }
   }
 
-  const mealsByType = {
-    breakfast: meals.find(m => m.meal_type === 'breakfast') ?? null,
-    lunch:     meals.find(m => m.meal_type === 'lunch')     ?? null,
-    dinner:    meals.find(m => m.meal_type === 'dinner')    ?? null,
-  }
+  const mealsByType = MEAL_TYPE_KEYS.reduce((acc, type) => {
+    acc[type] = meals.find(m => m.meal_type === type) ?? null
+    return acc
+  }, {})
 
   return { meals, mealsByType, loading, addMeal, updateMeal, deleteMeal, refetch: fetchMeals }
 }

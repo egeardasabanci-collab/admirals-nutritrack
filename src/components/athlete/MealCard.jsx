@@ -1,30 +1,9 @@
 import { useState } from 'react'
 import { Edit3, Trash2, Camera, Check, X, Plus, ChevronDown, ChevronUp } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
-
-const MEAL_CONFIG = {
-  breakfast: {
-    label: 'Sabah Kahvaltısı',
-    emoji: '🌅',
-    color: 'var(--amber-50)',
-    border: '#fcd34d',
-    badge: 'badge-amber',
-  },
-  lunch: {
-    label: 'Öğle Yemeği',
-    emoji: '☀️',
-    color: 'var(--green-50)',
-    border: 'var(--green-400)',
-    badge: 'badge-green',
-  },
-  dinner: {
-    label: 'Akşam Yemeği',
-    emoji: '🌙',
-    color: 'var(--blue-50)',
-    border: '#93c5fd',
-    badge: 'badge-blue',
-  },
-}
+import FoodSearch from '../food/FoodSearch'
+import AIVisionCamera from '../food/AIVisionCamera'
+import { MEAL_CONFIG } from '../../lib/mealTypes'
 
 function getMealPhotoUrl(photo) {
   if (!photo?.storage_path) return photo?.public_url ?? ''
@@ -40,7 +19,7 @@ export default function MealCard({ type, meal, onAdd, onUpdate, onDelete }) {
   const config = MEAL_CONFIG[type]
   const [mode, setMode] = useState('view') // 'view' | 'add' | 'edit'
   const [text, setText] = useState('')
-  const [photos, setPhotos] = useState([])
+  const [photos, setPhotos] = useState([]) // ✨ BÜTÜN FOTOĞRAFLAR BURADA BİRİKECEK
   const [loading, setLoading] = useState(false)
   const [showPhotos, setShowPhotos] = useState(false)
 
@@ -48,20 +27,31 @@ export default function MealCard({ type, meal, onAdd, onUpdate, onDelete }) {
     if (!text.trim()) return
     setLoading(true)
 
+    // ✨ SUPABASE'E TOPLU FOTOĞRAF GÖNDERİMİ BURADA YAPILIYOR
     if (mode === 'add') {
-      await onAdd({ mealType: type, description: text.trim(), photos })
+      await onAdd({ mealType: type, description: text.trim(), photos }) 
     } else {
-      await onUpdate(meal.id, { description: text.trim() })
+      await onUpdate(meal.id, { description: text.trim(), photos })
     }
 
     setText('')
-    setPhotos([])
+    setPhotos([]) // Kayıttan sonra sepeti temizle
     setMode('view')
     setLoading(false)
   }
 
+  // ✨ OTOMATİK KAYDETME KALKTI: Sadece metni ve fotoğrafı sepete ekliyor
+  function handleAddFoodEntry(entry, scannedFile) {
+    setText(prev => prev ? `${prev}\n${entry}` : entry)
+    
+    if (scannedFile) {
+      setPhotos(prev => [...prev, scannedFile])
+    }
+  }
+
   function handleEdit() {
     setText(meal.description)
+    setPhotos([])
     setMode('edit')
   }
 
@@ -69,11 +59,6 @@ export default function MealCard({ type, meal, onAdd, onUpdate, onDelete }) {
     setText('')
     setPhotos([])
     setMode('view')
-  }
-
-  function handlePhotoChange(e) {
-    const files = Array.from(e.target.files ?? [])
-    setPhotos(prev => [...prev, ...files].slice(0, 3)) // max 3
   }
 
   async function handleDelete() {
@@ -209,6 +194,32 @@ export default function MealCard({ type, meal, onAdd, onUpdate, onDelete }) {
         {/* Add / Edit mode */}
         {(mode === 'add' || mode === 'edit') && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <div style={{
+              display: 'grid',
+              gridTemplateColumns: 'minmax(0, 1fr)',
+              gap: 12,
+              padding: 12,
+              borderRadius: 14,
+              background: 'var(--gray-50)',
+              border: '1px solid var(--gray-100)',
+            }}>
+              <div>
+                <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--gray-800)', marginBottom: 8 }}>
+                  Gıda veritabanından ekle
+                </div>
+                <FoodSearch onAddFood={handleAddFoodEntry} disabled={loading} />
+              </div>
+
+              <div style={{ height: 1, background: 'var(--gray-100)' }} />
+
+              <div>
+                <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--gray-800)', marginBottom: 8 }}>
+                  Fotoğraftan kalori tahmini
+                </div>
+                <AIVisionCamera onAddFood={handleAddFoodEntry} disabled={loading} />
+              </div>
+            </div>
+
             <textarea
               className="input"
               value={text}
@@ -217,79 +228,6 @@ export default function MealCard({ type, meal, onAdd, onUpdate, onDelete }) {
               rows={3}
               autoFocus
             />
-
-            {/* Photo upload */}
-            <div>
-              <label
-                htmlFor={`photo-${type}`}
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: 6,
-                  padding: '6px 12px',
-                  border: '1.5px dashed var(--gray-300)',
-                  borderRadius: 8,
-                  cursor: 'pointer',
-                  fontSize: 13,
-                  color: 'var(--gray-500)',
-                  transition: 'all 0.15s',
-                }}
-                onMouseEnter={e => {
-                  e.currentTarget.style.borderColor = 'var(--green-400)'
-                  e.currentTarget.style.color = 'var(--green-600)'
-                }}
-                onMouseLeave={e => {
-                  e.currentTarget.style.borderColor = 'var(--gray-300)'
-                  e.currentTarget.style.color = 'var(--gray-500)'
-                }}
-              >
-                <Camera size={14} />
-                {photos.length > 0 ? `${photos.length} fotoğraf seçildi` : 'Fotoğraf Ekle'}
-              </label>
-              <input
-                id={`photo-${type}`}
-                type="file"
-                accept="image/*"
-                multiple
-                onChange={handlePhotoChange}
-                style={{ display: 'none' }}
-              />
-            </div>
-
-            {/* Preview seçili fotoğraflar */}
-            {photos.length > 0 && (
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                {photos.map((f, i) => (
-                  <div key={i} style={{ position: 'relative' }}>
-                    <img
-                      src={URL.createObjectURL(f)}
-                      alt=""
-                      style={{ width: 64, height: 64, objectFit: 'cover', borderRadius: 8 }}
-                    />
-                    <button
-                      onClick={() => setPhotos(prev => prev.filter((_, j) => j !== i))}
-                      style={{
-                        position: 'absolute',
-                        top: -4,
-                        right: -4,
-                        width: 18,
-                        height: 18,
-                        borderRadius: '50%',
-                        background: 'var(--red-500)',
-                        color: '#fff',
-                        border: 'none',
-                        cursor: 'pointer',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                      }}
-                    >
-                      <X size={10} />
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
 
             {/* Actions */}
             <div style={{ display: 'flex', gap: 8 }}>
